@@ -114,3 +114,52 @@ Open http://127.0.0.1:5173. The Vite dev server proxies `/api` to
 ```powershell
 npm run build
 ```
+
+## Docker (all four services on one network)
+
+Docker Compose runs PostgreSQL 17 (`db`), the FastAPI backend (`backend`, migrations
+then uvicorn), the chat API (`agent`, port 8001 inside, one worker,
+`DOXA_BACKEND=http`), and the built React app served by nginx (`frontend`).
+**Only the frontend is published, on `127.0.0.1:5173`**; the database has no
+published host port. nginx proxies `/api` to `backend:8000` and `/assistant` to
+`agent:8001` (stripping `/assistant`), and serves `index.html` for SPA page routes.
+CV search stays off (`DOXA_RAG=off`); `ai/`, `sentence-transformers` and CV data
+are not included in any image.
+
+1. Copy `.env.example` to `.env` in the repo root and fill in
+   `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, a strong `SECRET_KEY`
+   (min 32 chars, min 12 distinct chars), optional `LLM_*` values, and
+   `TEST_USER_PASSWORD` (min 12 chars, for the fake test users). `.env` is ignored
+   by git and is never copied into any image.
+
+2. Build and start:
+
+```powershell
+docker compose up --build -d
+```
+
+Open http://127.0.0.1:5173. Backend migrations (`alembic upgrade head`) run
+automatically on backend startup.
+
+3. Stop (keep the named database volume):
+
+```powershell
+docker compose down
+```
+
+4. Create fake manager and HR test users (one-off, **does not run automatically**):
+
+```powershell
+docker compose --profile test-users run --rm seed-users
+```
+
+This creates `manager.test@example.com` (role `manager`) and
+`hr.test@example.com` (role `hr`) using `TEST_USER_PASSWORD` from root `.env`.
+It is idempotent: existing accounts are skipped. To also remove the database
+volume, add `-v` to `docker compose down -v` (destructive).
+
+To validate the Compose file without starting containers:
+
+```powershell
+docker compose config --quiet
+```
