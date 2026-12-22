@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+SQLAlchemy
+psycopg[binary]
+pydantic[email]
+pydantic-settings
+python-dotenv
+python-multipart
+alembic
+argon2-cffi
+PyJWT

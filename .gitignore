@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Secrets and environment
+.env
+.env.*
+!.env.example
+
+# Local data, indexes, CVs and logs
+qdrant_storage/
+qdrant_test/
+documents/
+*.pdf
+*.zip
+usage.jsonl
+*.log
+
+# Frontend build and dependencies
+node_modules/
+dist/
+.vite/
+
+# Editors and OS
+.vscode/
+.claude/
+.idea/
+.DS_Store
+Thumbs.db
