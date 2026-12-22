@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+dist
+.vite
+DOXA
+skills
+docs
+.vscode
+CLAUDE.md
+*.pdf
+*.zip
+*.log

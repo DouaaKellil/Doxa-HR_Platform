@@ -1,0 +1,69 @@
+name: doxa-hr-platform
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in root .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in root .env}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    image: doxa-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER in root .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}@db:5432/${POSTGRES_DB:?Set POSTGRES_DB in root .env}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in root .env}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SEED_TEST_USERS: ${SEED_TEST_USERS:-false}
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:-}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./docker/create_test_users.py:/app/create_test_users.py:ro
+    command: sh -c 'alembic upgrade head && if [ "${SEED_TEST_USERS:-false}" = "true" ]; then python /app/create_test_users.py; fi && exec uvicorn app.main:app --host 0.0.0.0 --port 8000'
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    environment:
+      DOXA_BACKEND: http
+      DOXA_BACKEND_URL: http://backend:8000
+      DOXA_RAG: "off"
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      PYTHONUNBUFFERED: "1"
+    command: ["uvicorn", "app.chat_api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - backend
+      - agent
+    restart: unless-stopped
+
+volumes:
+  db_data:
